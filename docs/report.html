@@ -1,0 +1,87 @@
+﻿<!doctype html><html lang="en"><meta charset="utf-8"><title>Review check | Final-year project report</title>
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box}
+body{margin:0;background:#edf1fa;font:15px/1.48 Arial;color:#263957}
+section{width:210mm;height:297mm;position:relative;background:white;margin:12px auto;padding:15mm 17mm 18mm;break-after:page}
+section:last-child{break-after:auto}
+header,footer{font:bold 12px Arial;letter-spacing:1.7px;color:#344fbe;text-transform:uppercase}
+header{border-top:4px solid;padding-top:14px}
+footer{position:absolute;bottom:12mm;left:17mm;right:17mm;border-top:1px solid #ccd6eb;padding-top:10px;color:#45627d}
+footer span{float:right}
+h1,h2{color:#132953;margin:23px 0 12px;line-height:1.15}
+h1{font-size:34px;letter-spacing:-1px;margin-bottom:21px}section:first-child h1{font-size:48px;margin-bottom:8px}
+.subtitle{font-size:21px;line-height:1.3;color:#27539a;margin-bottom:18px}
+h2{font-size:21px}p{margin:12px 0}
+img{width:100%;display:block}
+.matrix{width:49%;float:right;margin:0 0 12px 15px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:15px 0}
+th,td{text-align:left;padding:10px;border-bottom:1px solid #d3dfed;vertical-align:top}
+th{background:#203974;color:white}td:first-child{font-weight:bold;min-width:135px}
+.call{background:#e7f6f2;color:#0d554f;border-left:4px solid #108974;padding:13px 16px;margin-top:19px}
+code{font-size:13px}a{color:#2545ab}.refs{font-size:14px}
+@media print{section{margin:0}body{print-color-adjust:exact}}
+</style><body><section><header>Final-year project report &nbsp; / &nbsp; Machine learning</header><h1>Review check</h1><div class="subtitle">Detecting computer-generated product reviews with interpretable text classification</div>
+<img src="dashboard.png" alt="Live dashboard example">
+<h2>Abstract</h2>
+<p>This project tests how well a classifier can distinguish generated product reviews from original Amazon reviews using only their wording. Three algorithms share a vocabulary and an evaluation split. Linear SVM achieved the highest accuracy at 95.15%. The application uses logistic regression, which scored 94.88% and supports additive explanations of its decisions.</p>
+<p>The web interface combines single and batch inference with review-level explanations and downloadable reports. A key limitation is visible in the example above. A plausible complaint about a leaking lid falls just above the generated threshold. Without independent evidence, the score cannot establish deception.</p>
+<div class="call">Research question &nbsp; / &nbsp; Which word patterns separate the two classes, and how reliably do they generalize to unseen examples from this dataset?</div><footer>Review check <span>01 &nbsp; / &nbsp; 06</span></footer></section>
+<section><header>Final-year project report &nbsp; / &nbsp; Machine learning</header><h1>Problem and data</h1><h2>Scope and prior work</h2>
+<p>Product reviews influence purchasing decisions, but a text classifier cannot observe who purchased a product or why a review was written. This project studies the narrower question of text origin. Salminen and colleagues compared language models for generating reviews and used GPT-2 to create a classification dataset [1]. Their original and generated examples provide a measurable target [2].</p>
+<p>The system accepts English text. Ratings, product categories and reviewer identities do not enter the model. The API names the two labels <code>fake</code> and <code>real</code> for compatibility. In this report, “generated” and “original” refer only to the dataset labels.</p>
+<h2>From raw data to evaluation split</h2>
+<table><tr><th>Stage</th><th>Reviews</th><th>Purpose</th></tr>
+<tr><td>Source CSV</td><td>40,432</td><td>20,216 examples per class</td></tr>
+<tr><td>After cleaning</td><td>40,405</td><td>Remove repeated or conflicting records</td></tr>
+<tr><td>Training</td><td>32,324</td><td>Fit vocabulary and classifier parameters</td></tr>
+<tr><td>Test</td><td>8,081</td><td>Compare predictions with known labels</td></tr></table>
+<p>The preparation script collapses whitespace and groups reviews by case-folded text. It retains one copy when the labels agree and discards a group if labels conflict. This removes 27 rows overall. The remaining examples are split by class in an 80/20 ratio with random seed 42.</p>
+<h2>Evaluation design</h2>
+<p>A case-insensitive overlap check separates identical normalized reviews before evaluation. Near duplicates, similar product descriptions and repeated writing styles can still cross the split. A grouped split by product or a separate collection period would test stronger forms of generalization.</p>
+<div class="call">A generated review can be factually correct. An original review can be misleading. The training labels do not resolve either question.</div><footer>Review check <span>02 &nbsp; / &nbsp; 06</span></footer></section>
+<section><header>Final-year project report &nbsp; / &nbsp; Machine learning</header><h1>System architecture</h1><img src="architecture.svg" alt="Model development and inference components">
+<h2>Training and serving</h2>
+<p>Python scripts build a fitted scikit-learn pipeline and save it with Joblib. The comparison step writes the metrics displayed in the dashboard. Waitress loads the pipeline at startup and serves the Flask app. A request reuses the vocabulary learned during training.</p>
+<h2>Request lifecycle</h2>
+<p>The browser submits a single text or a UTF-8 file with a <code>text</code> column. The server validates the input, builds a sparse matrix and scores all rows together. Invalid rows produce a record number. A row without recognized vocabulary receives an unscored result and is excluded from the score histogram.</p>
+<p>The browser builds CSV and JSON exports from the displayed rows. The PDF endpoint scores the submitted texts again, then renders summary totals, benchmark metrics and excerpts. A PDF request does not add history entries.</p>
+<h2>Storage and privacy</h2>
+<p>Opt-in SQLite history records an ID, timestamp, input text, label, score and input source. The browser requests ten records per page with aggregate class counts. Anyone with access to this local service can read or clear the shared history. Container mode disables these routes by default.</p><footer>Review check <span>03 &nbsp; / &nbsp; 06</span></footer></section>
+<section><header>Final-year project report &nbsp; / &nbsp; Machine learning</header><h1>Classification and explanation</h1><h2>Representing a review</h2>
+<p>TF-IDF represents a review as a sparse vector of individual words and adjacent word pairs. Features must appear in at least three training documents. Sublinear term frequency uses 1 + ln(count) for a present term, so repetition has diminishing effect. Inverse document frequency reduces the weight of common terms. The fitted vocabulary contains 86,414 features.</p>
+<h2>Three classifiers</h2>
+<p><b>Logistic regression</b> uses a linear combination of features and an intercept. The project uses C = 8 and a maximum of 500 iterations. Its generated-class score is the logistic transform of the generated-class log odds.</p>
+<p><b>Linear SVM</b> uses a separating hyperplane with C = 1. Its margin measures the position relative to a decision boundary. Substituting it into the current score display would require a separate mapping and validation.</p>
+<p><b>Multinomial Naive Bayes</b> uses class-specific feature statistics with additive smoothing of 1. It provides a baseline with a conditional independence assumption that overlapping words and phrases may violate.</p>
+<h2>How to read the highlights</h2>
+<div class="call">Generated log odds = generated intercept + sum of term contributions<br>Term contribution = TF-IDF feature value × generated-class coefficient</div>
+<p>The stored binary classifier assigns positive coefficients toward the original class, so the explanation reverses their sign. The interface shows up to six terms with the largest absolute contributions. It resolves overlapping highlights in favor of the stronger term.</p>
+<p>In the example on page 1, “but it” contributes +1.131 and “after” contributes −0.885 to generated log odds. The remaining features and intercept bring the score to 54.5%. These weights are associations learned from the dataset. They do not imply that a phrase is inherently deceptive.</p><footer>Review check <span>04 &nbsp; / &nbsp; 06</span></footer></section>
+<section><header>Final-year project report &nbsp; / &nbsp; Machine learning</header><h1>Results and error analysis</h1><p>The positive class is generated text. Accuracy counts correct predictions across both classes. Precision measures the fraction of generated predictions that match the label. Recall measures how many generated examples were found. F1 is the harmonic mean of precision and recall.</p>
+<table><tr><th>Classifier</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr>
+<tr><td>Logistic regression</td><td>94.88%</td><td>95.62%</td><td>94.06%</td><td>94.83%</td></tr>
+<tr><td>Linear SVM</td><td>95.15%</td><td>95.78%</td><td>94.45%</td><td>95.11%</td></tr>
+<tr><td>Multinomial Naive Bayes</td><td>90.11%</td><td>86.30%</td><td>95.34%</td><td>90.60%</td></tr></table>
+<h2>Which mistakes matter?</h2>
+<img class="matrix" src="../reports/confusion_matrix.png" alt="Confusion matrix for logistic regression">
+<p>Logistic regression correctly identified 3,798 generated reviews and 3,869 originals. It flagged 174 originals and missed 240 generated reviews.</p>
+<p>Naive Bayes found the largest proportion of generated reviews, but its lower precision means more original reviews would be flagged. This trade-off matters if a reviewer must inspect every alert.</p>
+<p>The SVM made 22 more correct predictions than logistic regression across the test set. A single split does not show whether the advantage will persist on new data.</p>
+<h2 style="clear:both">Why prevalence changes interpretation</h2>
+<p>Suppose 5% of 10,000 future reviews were generated. If the measured recall and false-positive rate held, the active classifier would flag about 470 generated reviews and 409 originals. Only about 53% of alerts would then be correct. This hypothetical calculation illustrates why test precision cannot be transferred directly to a different population.</p>
+<div class="call">Use the score to prioritize manual inspection. Require independent evidence before making a decision about a reviewer.</div><footer>Review check <span>05 &nbsp; / &nbsp; 06</span></footer></section>
+<section><header>Final-year project report &nbsp; / &nbsp; Machine learning</header><h1>Validation and conclusions</h1><h2>Verification record</h2>
+<table><tr><th>Check</th><th>Evidence</th></tr>
+<tr><td>Model and API</td><td>Ten automated tests cover input errors, unknown words, score consistency, split separation, history, explanations, PDF output and cloud restrictions.</td></tr>
+<tr><td>Browser workflow</td><td>Edge ran the example, processed five sample reviews, displayed term highlights and downloaded a PDF with three generated and two original predictions.</td></tr>
+<tr><td>Deployment</td><td>Waitress served the local health endpoint. The Docker image and GitHub Actions workflow still require execution on a Docker host.</td></tr></table>
+<h2>Reproducing the experiment</h2>
+<p>Use Python 3.12, install the pinned runtime dependencies and the development requirements, and obtain the CSV described in the operations guide. Run the prepare, train, evaluate and compare modules in that order. Compare the resulting metrics with <code>reports/comparison.json</code>. The project includes the fitted model for inference without the original dataset.</p>
+<h2>Conclusion and future work</h2>
+<p>The experiment shows that word and phrase features separate most examples in this particular collection. Logistic regression offers a traceable explanation for each scored review. The active model's errors and the age of the generation method limit claims about current online reviews.</p>
+<p>A follow-up study should reserve a new test set with more recent generators and unseen products, compare errors across product categories and assess calibration before selecting thresholds for a moderation workflow. A shared deployment would also need authenticated access and isolated user data.</p>
+<h2>References and project materials</h2>
+<p class="refs">[1] J. Salminen, C. Kandpal, A. M. Kamel, S. Jung and B. J. Jansen (2022). <a href="https://www.sciencedirect.com/science/article/pii/S0969698921003374">Creating and detecting fake reviews of online products</a>. Journal of Retailing and Consumer Services, 64.<br>
+[2] Salminen et al. <a href="https://osf.io/tyue9/">Fake reviews dataset on OSF</a>. Source file and checksum in <code>docs/operations.md</code>.<br>
+Project evidence: <code>reports/metrics.json</code>, <code>reports/comparison.json</code> and <code>tests/</code>.</p><footer>Review check <span>06 &nbsp; / &nbsp; 06</span></footer></section></body></html>

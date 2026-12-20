@@ -1,0 +1,20 @@
+name: Container smoke test
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t review-check .
+      - run: |
+          docker run --name review-check -d -p 127.0.0.1:8080:8080 review-check
+          curl --retry 12 --retry-delay 2 --retry-connrefused -fsS http://127.0.0.1:8080/health
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'Linear SVM'
+          curl -fsS -H 'Content-Type: application/json' -d '{"text":"Great product"}' http://127.0.0.1:8080/predict | grep -q fake_score
+          curl -fsS -H 'Content-Type: application/json' -d '["Great product"]' http://127.0.0.1:8080/report -o report.pdf
+          head -c 5 report.pdf | grep -q '%PDF-'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/history)" = 403
+      - if: failure()
+        run: docker logs review-check

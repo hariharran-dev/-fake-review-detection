@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review check · Analysis</title>
+<link rel="stylesheet" href="/static/style.css">
+<script defer src="/static/dashboard.js"></script>
+<script defer src="/static/insights.js"></script>
+<header><div><b><i>✓</i> Review check</b><button id="theme">Dark mode</button><small>● &nbsp; Local analysis</small></div></header>
+<main>
+<h1>Review analysis</h1>
+<p>Compare English reviews with original and computer-generated examples. Scores cannot prove fraud.</p>
+<div class="grid">
+<section>
+<nav><button id="single" aria-pressed="true">Single review</button><button id="bulk" aria-pressed="false">Bulk CSV</button></nav>
+<form id="entry">
+<div id="manual">
+<div class="line"><label for="review">Review text</label><button class="link" id="example" type="button">Try example</button></div>
+<textarea id="review" maxlength="10000" placeholder="Paste a product review here…" required></textarea>
+</div>
+<div id="upload" hidden>
+<div class="line"><label for="file">Upload reviews</label><a download href="/static/sample.csv">Sample CSV ↓</a></div>
+<div class="drop"><input type="file" accept=".csv" id="file" disabled>
+<p>UTF-8 CSV with a <b>text</b> column<br>Up to 1,000 reviews · 2 MB</p></div></div>
+<label class="save" {% if not config.HISTORY_ENABLED %}hidden{% endif %}><input type="checkbox" id="save"> Save review text and scores on this device</label>
+<button class="primary" id="run">Analyze review →</button>
+<div role="alert" id="error"></div>
+</form></section>
+<section aria-live="polite">
+<h2 id="title">Generated text score</h2>
+<div class="summary">
+<div id="ring"><strong id="value">—</strong></div>
+<div id="details">Analyze a review to see how closely its wording resembles generated text.</div>
+</div>
+<div id="chart" hidden><b>Generated scores by range</b><div id="bars"></div></div>
+<p id="note">A score of 50% or higher falls in the generated class. Scores are model estimates, not verified probabilities.</p>
+</section></div>
+<section id="why" hidden aria-live="polite">
+<h2>What influenced the score?</h2>
+<p>Top words and phrases by contribution to generated log odds. Positive values favor generated text, negative values favor original text. Overlapping highlights show the strongest term.</p>
+<div id="terms"></div><div id="excerpt"></div></section>
+<section id="results" hidden>
+<div class="line"><h2>Review results</h2><div>{% if comparison %}<button class="link" id="pdf">PDF &darr;</button>{% endif %}<button class="link" id="csv">Download CSV ↓</button> <button class="link" id="json">JSON ↓</button></div></div>
+<div class="scroll"><table><thead><tr><th>#</th><th>Review</th><th>Closest class</th><th>Generated score</th><th>Details</th></tr></thead><tbody></tbody></table></div>
+</section>
+{% if comparison %}
+<section id="comparison">
+<h2>Model comparison</h2>
+<p>{{ "{:,}".format(comparison.testing) }} test reviews from the Salminen dataset. Precision, recall and F1 refer to generated reviews.</p>
+<div class="scroll"><table><thead><tr><th>Classifier</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>
+{% for name, metrics in comparison.scores.items() %}
+<tr><td>{{ name }}{% if loop.first %} (active){% endif %}</td>
+{% for metric in ['accuracy','precision','recall','f1'] %}<td>{{ "%.2f"|format(metrics[metric]*100) }}%</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div></section>
+{% endif %}
+<section id="history" {% if not config.HISTORY_ENABLED %}hidden{% endif %}>
+<div class="line"><h2>Prediction history</h2><button class="link" id="clear">Clear history</button></div>
+<p>Totals include all saved reviews on this local server. Explanations use the current model.</p>
+<div id="stats"></div>
+<div class="scroll" id="savedTable" hidden><table><thead><tr><th>Time</th><th>Source</th><th>Review</th><th>Class</th><th>Generated score</th><th>Details</th></tr></thead><tbody id="savedRows"></tbody></table></div>
+<div class="line"><span id="status" role="status"></span><div><button id="prev">Previous</button><button id="next">Next</button></div></div>
+</section>
+<footer>TF-IDF + logistic regression &nbsp; / &nbsp; Salminen et al. review dataset</footer>
+</main></html>
