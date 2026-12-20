@@ -3,3 +3,5 @@
 *.joblib binary
 *.png binary
 *.pdf binary
+*.pptx binary
+*.docx binary

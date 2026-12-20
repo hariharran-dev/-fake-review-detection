@@ -1,4 +1,4 @@
-﻿# Review check
+# Review check
 
 A local web app for comparing the wording of English product reviews with computer-generated and original Amazon reviews. Analyze a single review or a CSV, explore the words that influenced a prediction, and download the results.
 
@@ -7,6 +7,15 @@ A local web app for comparing the wording of English product reviews with comput
 ![Review check dashboard showing a sample review with a generated text score of 54.5%](docs/dashboard.png)
 
 The classifier estimates similarity to the training examples. It cannot verify a purchase, identify a reviewer or establish fraud. A score near 50% is close to the decision boundary.
+
+## Academic materials
+
+- [Seven-page report with fillable cover](docs/submission-report.pdf) and [six-page report body](docs/project-report.pdf)
+- [Editable PowerPoint with speaker notes](docs/presentation.pptx) and [slide PDF](docs/presentation.pdf)
+- [24 viva questions and answers](docs/viva-guide.pdf) and [editable guide](docs/viva-guide.md)
+- Standalone cover in [Word](docs/cover.docx) or [fillable PDF](docs/cover.pdf)
+
+Save a separate copy of the completed report to keep personal details out of version control. The presentation has blank presenter and department fields on the title slide.
 
 ## Run locally
 
